@@ -164,7 +164,15 @@ impl ImguiRenderer {
         };
 
         if draw_data.total_idx_count > 0 {
-            self.renderer.cmd_draw(command_buffer, draw_data).unwrap();
+            // Stale UI references (a render target, video handle or
+            // scripted texture whose imgui texture was already removed)
+            // surface here as `BadTexture`. Degrade to a partially drawn
+            // frame instead of aborting the whole editor: the command
+            // buffer stays valid, only the draws after the missing
+            // texture are skipped for this frame.
+            if let Err(err) = self.renderer.cmd_draw(command_buffer, draw_data) {
+                log::warn!("skipping imgui draws: {err}");
+            }
         }
         let descriptors = images
             .iter()
