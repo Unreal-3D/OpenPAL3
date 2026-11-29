@@ -4,23 +4,30 @@
 //! SDFA-encrypted Lua 5.1 source; `packfs` transparently decrypts them on
 //! read, so [`ScriptIndex::load_source`] returns plain Lua source bytes.
 //!
-//! `Config/data/scriptlist.ini` (GBK, mounted at
-//! `/Config/data/scriptlist.ini`) maps a numeric script id to a script
+//! `Config/Data/scriptlist.ini` (GBK) maps a numeric script id to a script
 //! name, grouped by `[section]`. The on-disk path is
 //! `/script/<name>.lua` for the root section `[.]` and
 //! `/script/<section>/<name>.lua` otherwise. The script's *entry
 //! function* shares the file stem (e.g. id `7001` →
 //! `mainline/m001_1.lua` → `m001_1()`), which the Lua `CallScript`
 //! dispatch calls after loading.
+//!
+//! Note on casing: the Steam release keeps the file at
+//! `Config/Data/scriptlist.ini` (capital D) on a case-sensitive volume,
+//! while other layouts use lowercase `data` — both candidates are tried.
 
 use std::collections::HashMap;
 
+use anyhow::Context as _;
 use encoding::{DecoderTrap, Encoding};
 use mini_fs::MiniFs;
 
 use common::store_ext::StoreExt2;
 
-const SCRIPTLIST_PATH: &str = "/Config/data/scriptlist.ini";
+const SCRIPTLIST_CANDIDATES: [&str; 2] = [
+    "/Config/Data/scriptlist.ini",
+    "/Config/data/scriptlist.ini",
+];
 
 #[derive(Clone, Debug)]
 pub struct ScriptEntry {
@@ -37,11 +44,21 @@ pub struct ScriptIndex {
 impl ScriptIndex {
     /// Parse `scriptlist.ini` from the mounted vfs.
     pub fn load(vfs: &MiniFs) -> anyhow::Result<Self> {
-        let raw = vfs.read_to_end(SCRIPTLIST_PATH)?;
-        let text = encoding::all::GBK
-            .decode(&raw, DecoderTrap::Replace)
-            .unwrap_or_else(|_| String::from_utf8_lossy(&raw).into_owned());
-        Ok(Self::parse(&text))
+        let mut last_err = None;
+        for path in SCRIPTLIST_CANDIDATES {
+            match vfs.read_to_end(path) {
+                Ok(raw) => {
+                    let text = encoding::all::GBK
+                        .decode(&raw, DecoderTrap::Replace)
+                        .unwrap_or_else(|_| String::from_utf8_lossy(&raw).into_owned());
+                    return Ok(Self::parse(&text));
+                }
+                Err(err) => last_err = Some((path, err)),
+            }
+        }
+        let (path, err) = last_err
+            .expect("SCRIPTLIST_CANDIDATES must not be empty");
+        Err(err).with_context(|| format!("scriptlist.ini not found in vfs (tried {path:?})"))
     }
 
     fn parse(text: &str) -> Self {
