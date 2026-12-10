@@ -1,6 +1,7 @@
 #![cfg_attr(target_os = "vita", feature(stdarch_arm_neon_intrinsics))]
 
 pub mod catalog;
+mod caseless_local_fs;
 #[cfg(feature = "cpk")]
 pub mod cpk;
 #[cfg(feature = "fmb")]
@@ -26,7 +27,9 @@ use std::{
 };
 
 use common::SeekRead;
-use mini_fs::{LocalFs, MiniFs, ZipFs};
+use mini_fs::{MiniFs, ZipFs};
+
+use crate::caseless_local_fs::CaselessLocalFs;
 
 pub use catalog::{AssetCatalog, MountedPackage, PackageType};
 
@@ -63,7 +66,7 @@ pub fn init_virtual_fs_with_catalog<P: AsRef<Path>>(
         "Initializing virtual file system with {:?}",
         local_asset_path.as_ref()
     );
-    let local = LocalFs::new(local_asset_path.as_ref());
+    let local = CaselessLocalFs::new(local_asset_path.as_ref());
     let vfs = MiniFs::new(false).mount("/", local);
     let mut catalog = AssetCatalog::new(local_asset_path.as_ref());
     let vfs = mount_packages_recursive(

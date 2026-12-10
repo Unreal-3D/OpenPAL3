@@ -699,6 +699,11 @@ impl Pal5ScriptContext {
         }
     }
 
+    pub fn npc_create_float(&mut self, npc_id: f64, handle: f64, x: f64, y: f64, z: f64) {
+        self.npc_create(npc_id, handle, x, z);
+        self.npc_set_pos_3d(handle, x, y, z);
+    }
+
     pub fn npc_set_pos(&mut self, handle: f64, x: f64, z: f64) {
         let y = self
             .scene

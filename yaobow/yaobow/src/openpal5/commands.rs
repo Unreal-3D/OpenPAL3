@@ -310,6 +310,8 @@ pub fn create_lua_vm(
 
     // ---- npc ----
     cmd!(vm, "npc", "Create", npc_create, a: number, b: number, c: number, d: number);
+    cmd!(vm, "npc", "CreateFloat", npc_create_float,
+        a: number, b: number, c: number, d: number, e: number);
     cmd!(vm, "npc", "SetPos", npc_set_pos, a: number, b: number, c: number);
     cmd!(vm, "npc", "SetPos3D", npc_set_pos_3d, a: number, b: number, c: number, d: number);
     cmd!(vm, "npc", "MoveTo", npc_move_to, a: number, b: number, c: number);
@@ -364,6 +366,9 @@ pub fn create_lua_vm(
 /// patrol AI) or are deferred (camera paths and gameplay systems). They
 /// MUST still be registered so the scripts don't hit `call nil`.
 const STUBS: &[(&str, &str)] = &[
+    // PAL5Q startup calls these before entering the first scene.
+    ("global", "ClearTimer"),
+    ("ui", "ShowModelDlg"),
     // player grants / control.
     ("player", "AddItem"),
     ("player", "AddMagic"),
@@ -380,6 +385,8 @@ const STUBS: &[(&str, &str)] = &[
     ("npc", "CreateSE"),
     ("npc", "CreateObject"),
     ("npc", "CreateChest"),
+    ("npc", "SetHeadRot"),
+    ("npc", "SetHeadRotTo"),
     // camera extras.
     ("camera", "ChangeCameraPath"),
     ("camera", "ChangeCameraStaticToNpc"),
